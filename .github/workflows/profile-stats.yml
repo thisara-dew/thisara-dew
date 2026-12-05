@@ -1,29 +1,173 @@
 
-name: Generate GitHub Profile Statistics
+# Workflow name displayed in the GitHub Actions tab
+name: Update GitHub Profile
 
+# Define when this workflow should execute
 on:
+  # Run automatically every day at midnight UTC
   schedule:
     - cron: "0 0 * * *"
+
+  # Allow manual execution from the GitHub Actions tab
   workflow_dispatch:
 
+# Define permissions available to this workflow
 permissions:
+  # Allow the workflow to read and write repository contents
   contents: write
 
+# Define the jobs executed by this workflow
 jobs:
-  generate:
+  # Main job responsible for updating the GitHub profile
+  update-profile:
+    # Use the latest Ubuntu runner provided by GitHub
     runs-on: ubuntu-latest
 
+    # Define the individual steps executed in sequence
     steps:
+
+      # Step 1: Download the profile repository
       - name: Checkout repository
+        # Official GitHub action for checking out repository code
         uses: actions/checkout@v4
 
-      - name: Generate profile cards
+      # Step 2: Generate GitHub statistics SVG images
+      - name: Generate profile statistics
+        # Generate statistics cards using the profile-cards action
         uses: seijikohara/profile-cards-action@v1
         with:
+          # Pass the automatically generated GitHub Actions token
           github-token: ${{ secrets.GITHUB_TOKEN }}
+
+          # GitHub username whose statistics should be generated
           username: thisara-dew
+
+          # Specify which statistics cards should be generated
           cards: overview,languages,contributions,rhythm
+
+          # Directory where generated SVG files will be stored
           output-dir: assets
+
+          # Generate both light and dark theme versions
           themes: light,dark
+
+          # Select the blue color palette
           palette: blue
-          commit: true
+
+          # Do not commit here; commit all changes together later
+          commit: false
+
+      # Step 3: Calculate and update years of experience
+      - name: Update experience years
+        # Execute a Python script directly inside the Ubuntu runner
+        run: |
+          # Start the Python script using a heredoc
+          python3 - <<'PY'
+
+          # Import date functionality for calculating experience
+          from datetime import date
+
+          # Import regular expressions for updating README content
+          import re
+
+          # Define the starting date of professional experience
+          start_date = date(2019, 7, 1)
+
+          # Get the current date from the GitHub runner
+          today = date.today()
+
+          # Calculate the difference between calendar years
+          years = today.year - start_date.year
+
+          # Check whether the anniversary has occurred this year
+          if (today.month, today.day) < (start_date.month, start_date.day):
+
+              # Subtract one if the anniversary has not occurred yet
+              years -= 1
+
+          # Convert the calculated experience into display text
+          experience = f"{years}+ years"
+
+          # Open the README file for reading
+          with open("README.md", "r", encoding="utf-8") as file:
+
+              # Read the complete README content
+              content = file.read()
+
+          # Find the experience placeholder inside the README
+          pattern = r"<!-- EXPERIENCE_YEARS -->.*?<!-- /EXPERIENCE_YEARS -->"
+
+          # Define the replacement content
+          replacement = (
+              # Keep the opening HTML comment marker
+              f"<!-- EXPERIENCE_YEARS -->"
+
+              # Insert the dynamically calculated experience
+              f"{experience}"
+
+              # Keep the closing HTML comment marker
+              f"<!-- /EXPERIENCE_YEARS -->"
+          )
+
+          # Replace the placeholder with the calculated experience
+          # count=1 ensures only the first matching placeholder is changed
+          # DOTALL allows matching content across multiple lines
+          updated_content, count = re.subn(
+              pattern,
+              replacement,
+              content,
+              count=1,
+              flags=re.DOTALL
+          )
+
+          # Stop execution if the README placeholder does not exist
+          if count == 0:
+
+              # Display an error instead of silently skipping the update
+              raise ValueError("Experience placeholder not found in README.md")
+
+          # Open the README file for writing
+          with open("README.md", "w", encoding="utf-8") as file:
+
+              # Save the updated README content
+              file.write(updated_content)
+
+          # Print the calculated experience in workflow logs
+          print(f"Experience updated: {experience}")
+
+          # End the Python script
+          PY
+
+      # Step 4: Commit generated statistics and README changes
+      - name: Commit and push updates
+        # Execute Git commands inside the Ubuntu runner
+        run: |
+
+          # Configure the Git commit author name
+          git config user.name "github-actions[bot]"
+
+          # Configure the Git commit author email
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Stage the updated README file
+          git add README.md
+
+          # Stage all generated statistics images
+          git add assets/
+
+          # Check whether there are any staged changes
+          if git diff --cached --quiet; then
+
+            # Display a message if nothing has changed
+            echo "No changes to commit."
+
+          else
+
+            # Create a commit containing all generated updates
+            git commit -m "chore: update profile statistics and experience"
+
+            # Push the commit to the remote repository
+            git push
+
+          # Finish the conditional statement
+          fi
