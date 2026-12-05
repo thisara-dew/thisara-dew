@@ -23,7 +23,7 @@
 
 ## ABOUT
 
-Software Engineering graduate with **6+ years of experience** building and maintaining software products, with a focus on backend engineering, SaaS platforms, and scalable applications.
+Software Engineering graduate with **7+ years of experience** building and maintaining software products, with a focus on backend engineering, SaaS platforms, and scalable applications.
 
 Currently working as an Engineering Manager, combining hands-on technical experience with engineering leadership, delivery management, and process improvement.
 
