@@ -58,86 +58,72 @@ jobs:
           commit: false
 
       # Step 3: Calculate and update years of experience
+      
+      # Step 3: Calculate and update years of experience
       - name: Update experience years
-        # Execute a Python script directly inside the Ubuntu runner
         run: |
-          # Start the Python script using a heredoc
           python3 - <<'PY'
-
-          # Import date functionality for calculating experience
           from datetime import date
-
-          # Import regular expressions for updating README content
           import re
 
-          # Define the starting date of professional experience
+          # Professional experience starting date
           start_date = date(2019, 7, 1)
 
-          # Get the current date from the GitHub runner
+          # Get today's date
           today = date.today()
 
-          # Calculate the difference between calendar years
+          # Calculate completed years of experience
           years = today.year - start_date.year
 
-          # Check whether the anniversary has occurred this year
+          # Adjust if this year's anniversary has not passed
           if (today.month, today.day) < (start_date.month, start_date.day):
-
-              # Subtract one if the anniversary has not occurred yet
               years -= 1
 
-          # Convert the calculated experience into display text
+          # Generate the experience text
           experience = f"{years}+ years"
 
-          # Open the README file for reading
+          # Read the README file
           with open("README.md", "r", encoding="utf-8") as file:
-
-              # Read the complete README content
               content = file.read()
 
-          # Find the experience placeholder inside the README
-          pattern = r"<!-- EXPERIENCE_YEARS -->.*?<!-- /EXPERIENCE_YEARS -->"
-
-          # Define the replacement content
-          replacement = (
-              # Keep the opening HTML comment marker
-              f"<!-- EXPERIENCE_YEARS -->"
-
-              # Insert the dynamically calculated experience
-              f"{experience}"
-
-              # Keep the closing HTML comment marker
-              f"<!-- /EXPERIENCE_YEARS -->"
+          # Replace an existing dynamic experience placeholder
+          placeholder_pattern = (
+              r"<!-- EXPERIENCE_YEARS -->.*?<!-- /EXPERIENCE_YEARS -->"
           )
 
-          # Replace the placeholder with the calculated experience
-          # count=1 ensures only the first matching placeholder is changed
-          # DOTALL allows matching content across multiple lines
-          updated_content, count = re.subn(
-              pattern,
-              replacement,
-              content,
-              count=1,
-              flags=re.DOTALL
-          )
+          if re.search(placeholder_pattern, content, flags=re.DOTALL):
+              content = re.sub(
+                  placeholder_pattern,
+                  f"<!-- EXPERIENCE_YEARS -->{experience}<!-- /EXPERIENCE_YEARS -->",
+                  content,
+                  count=1,
+                  flags=re.DOTALL
+              )
 
-          # Stop execution if the README placeholder does not exist
-          if count == 0:
+          # Otherwise, replace the existing static experience text
+          else:
+              content, count = re.subn(
+                  r"\*\*\d+\+ years of experience\*\*",
+                  f"**{experience} of experience**",
+                  content,
+                  count=1
+              )
 
-              # Display an error instead of silently skipping the update
-              raise ValueError("Experience placeholder not found in README.md")
+              # Stop if neither format exists
+              if count == 0:
+                  raise ValueError(
+                      "Could not find an experience placeholder or static "
+                      "experience text in README.md"
+                  )
 
-          # Open the README file for writing
+          # Save the updated README
           with open("README.md", "w", encoding="utf-8") as file:
+              file.write(content)
 
-              # Save the updated README content
-              file.write(updated_content)
-
-          # Print the calculated experience in workflow logs
-          print(f"Experience updated: {experience}")
-
-          # End the Python script
+          # Display the updated experience in workflow logs
+          print(f"Experience successfully updated: {experience}")
           PY
-
+          
       # Step 4: Commit generated statistics and README changes
       - name: Commit and push updates
         # Execute Git commands inside the Ubuntu runner
